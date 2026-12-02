@@ -19,5 +19,5 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - run: bash scripts/setup-android.sh
       - run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug

@@ -12,6 +12,7 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -49,6 +50,11 @@ abstract class MetronomeActivity extends Activity {
         view.setOnApplyWindowInsetsListener((target, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 var safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                var controller = target.getWindowInsetsController();
+                if (controller != null) {
+                    controller.setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                            | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+                }
                 target.setPadding(safe.left + dp(horizontal), safe.top + dp(vertical),
                         safe.right + dp(horizontal), safe.bottom + dp(vertical));
             } else {
