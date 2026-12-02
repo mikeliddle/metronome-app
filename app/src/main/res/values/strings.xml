@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name">Metronome</string>
+    <string name="settings">Settings</string>
+    <string name="back_to_metronome">Back to metronome</string>
+    <string name="bpm">BPM</string>
+    <string name="edit_tempo_accessibility">Tempo: %1$d beats per minute. Change tempo.</string>
+    <string name="start">Start</string>
+    <string name="stop">Stop</string>
+    <string name="loading_click">Loading click…</string>
+    <string name="audio_unavailable">Audio unavailable</string>
+    <string name="audio_focus_failed">Could not start metronome audio. Try again when other audio is idle.</string>
+    <string name="tap_tempo">Tap tempo</string>
+    <string name="tap_hint">Tap anywhere in this area to set the beat</string>
+    <string name="tap_accessibility">Tap tempo. Tap repeatedly to set the beat.</string>
+    <string name="full_screen_flash">Full-screen flash</string>
+    <string name="flash_settings_description">Flash white on the beat at up to 180 BPM. A small beat light is used at faster tempos, when this setting is off, or when Android animations are disabled.</string>
+    <string name="flash_notice_title">Flashing light</string>
+    <string name="flash_notice_message">The screen can flash bright white on the beat. If you are sensitive to flashing light, start without flashes. You can turn full-screen flashes off in Settings.</string>
+    <string name="start_with_flashes">Start with flashes</string>
+    <string name="start_without_flashes">Without flashes</string>
+    <string name="change_tempo">Change tempo</string>
+    <string name="tempo_input_hint">Beats per minute</string>
+    <string name="tempo_range">Enter a tempo from %1$d to %2$d BPM.</string>
+    <string name="set_tempo">Set tempo</string>
+</resources>

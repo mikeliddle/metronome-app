@@ -1,0 +1,10 @@
+<resources>
+    <style name="MetronomeTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#FFBD9B</item>
+        <item name="android:windowBackground">#151C36</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>
