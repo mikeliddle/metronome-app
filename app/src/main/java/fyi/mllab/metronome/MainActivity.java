@@ -18,7 +18,6 @@ import android.text.InputType;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
-import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
@@ -52,7 +51,6 @@ public final class MainActivity extends MetronomeActivity {
     private int bpm;
     private long deadline;
     private long lastClickAt;
-    private long lastTouch = -1;
     private Button tempo;
     private Button transport;
     private View beatLight;
@@ -167,16 +165,7 @@ public final class MainActivity extends MetronomeActivity {
         tap.setText(null);
         tap.setSoundEffectsEnabled(false);
         tap.setContentDescription(getString(R.string.tap_accessibility));
-        tap.setOnTouchListener((v, event) -> {
-            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) lastTouch = event.getEventTime();
-            if (event.getActionMasked() == MotionEvent.ACTION_CANCEL) lastTouch = -1;
-            return false;
-        });
-        tap.setOnClickListener(v -> {
-            long time = lastTouch >= 0 ? lastTouch : SystemClock.uptimeMillis();
-            lastTouch = -1;
-            taps.record(time).ifPresent(this::setTempo);
-        });
+        tap.setOnClickListener(v -> taps.record(SystemClock.uptimeMillis()).ifPresent(this::setTempo));
         pad.addView(tap, 0, new FrameLayout.LayoutParams(MATCH, MATCH));
         face.addView(pad, new LinearLayout.LayoutParams(MATCH, WRAP, 1));
 
@@ -190,7 +179,7 @@ public final class MainActivity extends MetronomeActivity {
 
     private void updateTempo() {
         tempo.setText(NumberFormat.getIntegerInstance().format(bpm));
-        tempo.setContentDescription(getString(R.string.edit_tempo_accessibility, bpm));
+        tempo.setContentDescription(getResources().getQuantityString(R.plurals.edit_tempo_accessibility, bpm, bpm));
     }
 
     private void setTempo(int value) {
@@ -395,7 +384,6 @@ public final class MainActivity extends MetronomeActivity {
         resumed = false;
         stopPlayback();
         taps.reset();
-        lastTouch = -1;
         super.onPause();
     }
 

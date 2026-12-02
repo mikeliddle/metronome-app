@@ -3,7 +3,10 @@
     <string name="settings">Settings</string>
     <string name="back_to_metronome">Back to metronome</string>
     <string name="bpm">BPM</string>
-    <string name="edit_tempo_accessibility">Tempo: %1$d beats per minute. Change tempo.</string>
+    <plurals name="edit_tempo_accessibility">
+        <item quantity="one">Tempo: %1$d beat per minute. Change tempo.</item>
+        <item quantity="other">Tempo: %1$d beats per minute. Change tempo.</item>
+    </plurals>
     <string name="start">Start</string>
     <string name="stop">Stop</string>
     <string name="loading_click">Loading click…</string>

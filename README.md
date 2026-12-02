@@ -16,4 +16,4 @@ Use JDK 17, Android SDK 36, and the Gradle wrapper. Run `./gradlew :app:testDebu
 
 ## Releases
 
-Update `versionName` and increment `versionCode` in `app/build.gradle`, then push an annotated `v<versionName>` tag pointing to a commit on `main`. The release workflow checks the version, signs with the project key from the tag-only `release-signing` environment, verifies the APK, and publishes it alongside `SHA256SUMS.txt`. Keep the signing key backed up privately: installed release builds can only be updated with the same key.
+Update `versionName` and increment `versionCode` in `app/build.gradle`, then push an annotated `v<versionName>` tag pointing to a commit on `main`. Only repository administrators can create or change version tags. The release workflow checks the version, signs with the project key from the tag-only `release-signing` environment, verifies the APK, and publishes it alongside `SHA256SUMS.txt`. Keep the signing key backed up privately: installed release builds can only be updated with the same key.
