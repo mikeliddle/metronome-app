@@ -22,9 +22,11 @@ directly or tap out a rhythm, then explicitly start playback.
   ID `fyi.mllab.metronome`.
 - Metronome, Lyrics, and Tuner are the bottom-navigation tools. Lyrics sheets,
   text zoom, and independent auto-scroll speed are saved locally on the device.
-- Tuner detects chromatic pitches against a fixed A4 = 440 Hz reference. Live
-  microphone audio is processed in memory on-device, never recorded or saved,
-  and capture stops when the tuner leaves the foreground.
+- Tuner detects chromatic pitches against a fixed A4 = 440 Hz reference,
+  displays the note name and a five-second scrolling pitch history, with green
+  for within ±3 cents and red outside that range. Live microphone audio is
+  processed in memory on-device, never recorded or saved, and capture stops
+  when the tuner leaves the foreground.
 
 ## Performance Requirements
 

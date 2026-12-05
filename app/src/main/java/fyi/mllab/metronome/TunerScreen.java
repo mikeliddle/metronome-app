@@ -3,8 +3,6 @@ package fyi.mllab.metronome;
 import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.Canvas;
-import android.graphics.Paint;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
@@ -20,8 +18,6 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import java.util.Locale;
-
 final class TunerScreen extends ToolScreen {
     private static final String RECORD_AUDIO = Manifest.permission.RECORD_AUDIO;
     private static final int REQUEST_MICROPHONE = 41;
@@ -34,10 +30,9 @@ final class TunerScreen extends ToolScreen {
     private volatile long captureGeneration;
     private Button listenButton;
     private TextView noteLabel;
-    private TextView frequencyLabel;
-    private TextView centsLabel;
+    private TextView referenceLabel;
     private TextView stateLabel;
-    private TuningMeterView meter;
+    private PitchHistoryView historyGraph;
     private boolean permissionDenied;
     private float smoothedFrequency = Float.NaN;
 
@@ -55,44 +50,23 @@ final class TunerScreen extends ToolScreen {
                 new LinearLayout.LayoutParams(MATCH, dp(64)));
 
         LinearLayout readout = column();
-        readout.setGravity(Gravity.CENTER);
+        readout.setGravity(Gravity.CENTER_HORIZONTAL);
         shell.addView(readout, new LinearLayout.LayoutParams(MATCH, 0, 1));
 
-        noteLabel = label(R.string.tuner_note_placeholder, 64, INK, "sans-serif-medium");
+        noteLabel = label(R.string.tuner_note_placeholder, 52, INK, "sans-serif-medium");
         noteLabel.setGravity(Gravity.CENTER);
         noteLabel.setMaxLines(1);
-        noteLabel.setAutoSizeTextTypeUniformWithConfiguration(36, 64, 2, TypedValue.COMPLEX_UNIT_SP);
+        noteLabel.setAutoSizeTextTypeUniformWithConfiguration(32, 52, 2, TypedValue.COMPLEX_UNIT_SP);
         readout.addView(noteLabel, new LinearLayout.LayoutParams(MATCH, WRAP));
 
-        frequencyLabel = label(R.string.tuner_reference, 20, MUTED, "sans-serif");
-        frequencyLabel.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams frequencyParams = new LinearLayout.LayoutParams(MATCH, WRAP);
-        frequencyParams.topMargin = dp(8);
-        readout.addView(frequencyLabel, frequencyParams);
+        referenceLabel = label(R.string.tuner_reference, 16, MUTED, "sans-serif");
+        referenceLabel.setGravity(Gravity.CENTER);
+        readout.addView(referenceLabel, new LinearLayout.LayoutParams(MATCH, WRAP));
 
-        centsLabel = label(R.string.tuner_no_pitch, 16, MUTED, "sans-serif-medium");
-        centsLabel.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams centsParams = new LinearLayout.LayoutParams(MATCH, WRAP);
-        centsParams.topMargin = dp(16);
-        readout.addView(centsLabel, centsParams);
-
-        meter = new TuningMeterView();
-        meter.setContentDescription(getString(R.string.tuner_meter_accessibility, 0));
-        LinearLayout.LayoutParams meterParams = new LinearLayout.LayoutParams(MATCH, dp(72));
-        meterParams.topMargin = dp(12);
-        readout.addView(meter, meterParams);
-
-        LinearLayout meterLabels = new LinearLayout(host);
-        meterLabels.setGravity(Gravity.CENTER_VERTICAL);
-        TextView flat = label(R.string.tuner_flat_end, 12, MUTED, "sans-serif");
-        TextView center = label(R.string.tuner_center, 12, MUTED, "sans-serif");
-        TextView sharp = label(R.string.tuner_sharp_end, 12, MUTED, "sans-serif");
-        meterLabels.addView(flat, new LinearLayout.LayoutParams(0, WRAP, 1));
-        center.setGravity(Gravity.CENTER);
-        meterLabels.addView(center, new LinearLayout.LayoutParams(0, WRAP, 1));
-        sharp.setGravity(Gravity.END);
-        meterLabels.addView(sharp, new LinearLayout.LayoutParams(0, WRAP, 1));
-        readout.addView(meterLabels, new LinearLayout.LayoutParams(MATCH, WRAP));
+        historyGraph = new PitchHistoryView(host);
+        LinearLayout.LayoutParams graphParams = new LinearLayout.LayoutParams(MATCH, 0, 1);
+        graphParams.topMargin = dp(8);
+        readout.addView(historyGraph, graphParams);
 
         listenButton = button(R.string.tuner_start, CANVAS, PEACH, 14);
         listenButton.setOnClickListener(view -> onListenPressed());
@@ -195,6 +169,7 @@ final class TunerScreen extends ToolScreen {
         long generation = ++captureGeneration;
         captureRunning = true;
         smoothedFrequency = Float.NaN;
+        historyGraph.clearHistory();
         listenButton.setText(R.string.tuner_stop);
         stateLabel.setText(R.string.tuner_listening);
         captureThread = new Thread(() -> readMicrophone(activeRecorder, generation), "tuner-audio-capture");
@@ -254,7 +229,8 @@ final class TunerScreen extends ToolScreen {
     private void updatePitch(float frequency) {
         if (!Float.isFinite(frequency)) {
             smoothedFrequency = Float.NaN;
-            resetPitch();
+            noteLabel.setText(R.string.tuner_note_placeholder);
+            historyGraph.addGap(android.os.SystemClock.uptimeMillis());
             return;
         }
         if (Float.isFinite(smoothedFrequency)
@@ -266,22 +242,11 @@ final class TunerScreen extends ToolScreen {
 
         PitchDetector.Note note = PitchDetector.noteForFrequency(smoothedFrequency);
         noteLabel.setText(note.label);
-        frequencyLabel.setText(String.format(Locale.getDefault(), getString(R.string.tuner_frequency),
-                smoothedFrequency));
-        String centsText = Math.abs(note.cents) <= 3 ? getString(R.string.tuner_in_tune)
-                : getString(note.cents > 0 ? R.string.tuner_sharp : R.string.tuner_flat,
-                Math.abs(note.cents));
-        centsLabel.setText(centsText);
-        meter.setCents(note.cents);
-        meter.setContentDescription(getString(R.string.tuner_meter_accessibility, note.cents));
+        historyGraph.addPitch(android.os.SystemClock.uptimeMillis(), note.cents);
     }
 
     private void resetPitch() {
         noteLabel.setText(R.string.tuner_note_placeholder);
-        frequencyLabel.setText(R.string.tuner_reference);
-        centsLabel.setText(R.string.tuner_no_pitch);
-        meter.setCents(0);
-        meter.setContentDescription(getString(R.string.tuner_meter_accessibility, 0));
     }
 
     private void stopListening(boolean leavingScreen) {
@@ -320,63 +285,25 @@ final class TunerScreen extends ToolScreen {
 
     void onHostPause() {
         stopListening(true);
+        historyGraph.setActive(false);
     }
 
     void onHostResume() {
+        historyGraph.setActive(true);
         if (!captureRunning) updateIdleState();
     }
 
     void onHidden() {
         stopListening(true);
+        historyGraph.setActive(false);
     }
 
     void onHostDestroy() {
         stopListening(true);
+        historyGraph.setActive(false);
     }
 
     void saveInstanceState(Bundle outState) {
         outState.putBoolean("microphone_denied", permissionDenied);
-    }
-
-    private final class TuningMeterView extends View {
-        private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint tickPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint markerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private float cents;
-
-        TuningMeterView() {
-            super(host);
-            trackPaint.setColor(PAD);
-            trackPaint.setStyle(Paint.Style.FILL);
-            tickPaint.setColor(MUTED);
-            tickPaint.setStrokeWidth(dp(1));
-            markerPaint.setColor(PEACH);
-            markerPaint.setStyle(Paint.Style.FILL);
-            setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        }
-
-        void setCents(int value) {
-            cents = Math.max(-50, Math.min(50, value));
-            invalidate();
-        }
-
-        @Override
-        protected void onDraw(Canvas canvas) {
-            super.onDraw(canvas);
-            float left = dp(24);
-            float right = getWidth() - dp(24);
-            float centerY = getHeight() / 2f;
-            float trackHeight = dp(4);
-            canvas.drawRoundRect(left, centerY - trackHeight / 2, right, centerY + trackHeight / 2,
-                    trackHeight / 2, trackHeight / 2, trackPaint);
-            for (int mark = -50; mark <= 50; mark += 25) {
-                float x = left + (right - left) * (mark + 50) / 100f;
-                float halfHeight = mark == 0 ? dp(15) : dp(8);
-                canvas.drawLine(x, centerY - halfHeight, x, centerY + halfHeight, tickPaint);
-            }
-            float markerX = left + (right - left) * (cents + 50) / 100f;
-            canvas.drawRoundRect(markerX - dp(2), centerY - dp(18), markerX + dp(2),
-                    centerY + dp(18), dp(2), dp(2), markerPaint);
-        }
     }
 }

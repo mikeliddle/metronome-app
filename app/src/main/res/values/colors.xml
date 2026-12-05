@@ -4,4 +4,6 @@
     <color name="ink">#F1F0FF</color>
     <color name="muted">#BDC7ED</color>
     <color name="peach">#FFBD9B</color>
+    <color name="tuner_in_tune">#67D49B</color>
+    <color name="tuner_off_tune">#FF6B6B</color>
 </resources>
