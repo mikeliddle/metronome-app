@@ -11,11 +11,17 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+
+import androidx.core.view.ViewCompat;
+
+import com.google.android.material.bottomnavigation.BottomNavigationView;
+import com.google.android.material.navigation.NavigationBarView;
 
 abstract class MetronomeActivity extends Activity {
     static final int CANVAS = 0xff151c36;
@@ -27,9 +33,15 @@ abstract class MetronomeActivity extends Activity {
     static final String FLASH = "full_screen_flash";
     static final String NOTICE = "flash_notice_acknowledged";
     static final String TEMPO = "tempo";
+    static final int NAV_METRONOME = 1;
+    static final int NAV_LYRICS = 2;
+    static final int NAV_TUNER = 3;
+    static final int NAV_SETTINGS = 4;
     static final int MATCH = LinearLayout.LayoutParams.MATCH_PARENT;
     static final int WRAP = LinearLayout.LayoutParams.WRAP_CONTENT;
     SharedPreferences preferences;
+    private BottomNavigationView bottomNav;
+    private int selectedNavigationItemId;
 
     @Override
     @SuppressWarnings("deprecation")
@@ -49,7 +61,8 @@ abstract class MetronomeActivity extends Activity {
     void fitSystemBars(View view, int horizontal, int vertical) {
         view.setOnApplyWindowInsetsListener((target, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
-                var safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                var safe = insets.getInsets(WindowInsets.Type.systemBars()
+                        | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
                 var controller = target.getWindowInsetsController();
                 if (controller != null) {
                     controller.setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
@@ -69,6 +82,70 @@ abstract class MetronomeActivity extends Activity {
 
     boolean flashEnabled() {
         return preferences.getBoolean(FLASH, true);
+    }
+
+    LinearLayout screenHeader(int titleResource, View action) {
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(24), 0, dp(24), 0);
+        header.setMinimumHeight(dp(64));
+
+        TextView title = label(titleResource, 24, INK, "sans-serif-medium");
+        title.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
+        header.addView(title, new LinearLayout.LayoutParams(0, MATCH, 1));
+        if (action != null) header.addView(action, new LinearLayout.LayoutParams(WRAP, WRAP));
+        return header;
+    }
+
+    BottomNavigationView bottomNavigation(int selectedItemId) {
+        BottomNavigationView navigation = new BottomNavigationView(this);
+        bottomNav = navigation;
+        selectedNavigationItemId = selectedItemId;
+        navigation.setBackgroundTintList(ColorStateList.valueOf(CANVAS));
+        navigation.setItemIconTintList(new ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_checked}, new int[0]},
+                new int[]{PEACH, MUTED}));
+        navigation.setItemTextColor(new ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_checked}, new int[0]},
+                new int[]{PEACH, MUTED}));
+        navigation.setItemRippleColor(ColorStateList.valueOf(0x33ffffff));
+        navigation.setItemActiveIndicatorColor(ColorStateList.valueOf(PAD));
+        navigation.setLabelVisibilityMode(NavigationBarView.LABEL_VISIBILITY_LABELED);
+        navigation.setItemHorizontalTranslationEnabled(false);
+        navigation.setItemIconSize(dp(24));
+        navigation.setItemPaddingTop(dp(12));
+        navigation.setItemPaddingBottom(dp(16));
+        navigation.setMinimumHeight(dp(80));
+        ViewCompat.setOnApplyWindowInsetsListener(navigation, (view, insets) -> insets);
+        navigation.getMenu().add(0, NAV_METRONOME, 0, R.string.nav_metronome).setIcon(R.drawable.ic_metronome);
+        navigation.getMenu().add(0, NAV_LYRICS, 1, R.string.nav_lyrics).setIcon(R.drawable.ic_lyrics);
+        navigation.getMenu().add(0, NAV_TUNER, 2, R.string.nav_tuner).setIcon(R.drawable.ic_tuner);
+        navigation.getMenu().add(0, NAV_SETTINGS, 3, R.string.settings).setIcon(R.drawable.ic_settings);
+        ViewGroup items = navigation.getMenuViewGroup();
+        items.setMinimumHeight(dp(80));
+        for (int index = 0; index < items.getChildCount(); index++) {
+            items.getChildAt(index).setMinimumHeight(dp(80));
+        }
+        navigation.setSelectedItemId(selectedItemId);
+        navigation.setOnItemSelectedListener(item -> {
+            if (item.getItemId() == selectedNavigationItemId) return true;
+            if (this instanceof MainActivity main) {
+                main.selectDestination(item.getItemId());
+                return true;
+            }
+            return false;
+        });
+        return navigation;
+    }
+
+    void setBottomNavigationSelection(int itemId) {
+        selectedNavigationItemId = itemId;
+        if (bottomNav != null) bottomNav.setSelectedItemId(itemId);
+    }
+
+    void setBottomNavigationVisible(boolean visible) {
+        if (bottomNav != null) bottomNav.setVisibility(visible ? View.VISIBLE : View.GONE);
     }
 
     int dp(int value) {

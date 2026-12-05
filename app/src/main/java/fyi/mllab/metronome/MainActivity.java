@@ -2,7 +2,6 @@ package fyi.mllab.metronome;
 
 import android.animation.ValueAnimator;
 import android.app.AlertDialog;
-import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.media.AudioAttributes;
@@ -35,6 +34,7 @@ public final class MainActivity extends MetronomeActivity {
     private static final long FIRST_ACTIVITY_MS = SystemClock.uptimeMillis();
     private static final long NANOS_PER_MS = 1_000_000;
     private static final long PULSE_MS = 72;
+    private static final String STATE_SELECTED_DESTINATION = "selected_destination";
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final BeatTiming.Taps taps = new BeatTiming.Taps();
     private final Runnable tick = this::playBeat;
@@ -46,33 +46,56 @@ public final class MainActivity extends MetronomeActivity {
     private boolean playing;
     private boolean editingTempo;
     private boolean resumed;
+    private Bundle restoredState;
     private int click;
     private int clickStream;
     private int bpm;
+    private int selectedDestination = NAV_METRONOME;
+    private String launchProbe;
     private long deadline;
     private long lastClickAt;
     private Button tempo;
     private Button transport;
     private View beatLight;
     private View fullFlash;
+    private FrameLayout contentContainer;
+    private View metronomeScreen;
+    private View currentScreenView;
+    private LyricsScreen lyricsScreen;
+    private TunerScreen tunerScreen;
+    private SettingsScreen settingsScreen;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        restoredState = state;
+        launchProbe = getIntent().getStringExtra("launch_probe");
+        int initialDestination = state == null
+                ? NAV_METRONOME : state.getInt(STATE_SELECTED_DESTINATION, NAV_METRONOME);
+        if (!isDestination(initialDestination)) initialDestination = NAV_METRONOME;
         bpm = preferences.getInt(TEMPO, BeatTiming.DEFAULT_BPM);
         buildScreen();
         updateTempo();
         prepareAudio();
+        if (initialDestination != NAV_METRONOME) selectDestination(initialDestination);
     }
 
     private void buildScreen() {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(CANVAS);
+        LinearLayout appShell = column();
+        fitSystemBars(appShell, 0, 0);
+
+        contentContainer = new FrameLayout(this);
+        appShell.addView(contentContainer, new LinearLayout.LayoutParams(MATCH, 0, 1));
+
+        LinearLayout shell = column();
+        shell.addView(screenHeader(R.string.nav_metronome, null),
+                new LinearLayout.LayoutParams(MATCH, dp(64)));
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
-        fitSystemBars(scroll, 0, 0);
-        root.addView(scroll, new FrameLayout.LayoutParams(MATCH, MATCH));
+        shell.addView(scroll, new LinearLayout.LayoutParams(MATCH, 0, 1));
 
         LinearLayout face = column();
         scroll.addView(face, new ScrollView.LayoutParams(MATCH, WRAP));
@@ -81,15 +104,6 @@ public final class MainActivity extends MetronomeActivity {
         upper.setMinimumHeight(dp(280));
         upper.setPadding(dp(20), dp(6), dp(20), dp(22));
         face.addView(upper, new LinearLayout.LayoutParams(MATCH, WRAP, 1));
-
-        LinearLayout header = new LinearLayout(this);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        var title = label(R.string.app_name, 18, INK, "sans-serif-medium");
-        header.addView(title, new LinearLayout.LayoutParams(0, WRAP, 1));
-        Button settings = button(R.string.settings, MUTED, Color.TRANSPARENT, 12);
-        settings.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
-        header.addView(settings, new LinearLayout.LayoutParams(WRAP, WRAP));
-        upper.addView(header, new LinearLayout.LayoutParams(MATCH, WRAP));
 
         LinearLayout dial = column();
         dial.setGravity(Gravity.CENTER);
@@ -169,12 +183,76 @@ public final class MainActivity extends MetronomeActivity {
         pad.addView(tap, 0, new FrameLayout.LayoutParams(MATCH, MATCH));
         face.addView(pad, new LinearLayout.LayoutParams(MATCH, WRAP, 1));
 
+        metronomeScreen = shell;
+        currentScreenView = metronomeScreen;
+        contentContainer.addView(shell, new FrameLayout.LayoutParams(MATCH, MATCH));
+        appShell.addView(bottomNavigation(NAV_METRONOME), new LinearLayout.LayoutParams(MATCH, WRAP));
+        root.addView(appShell, new FrameLayout.LayoutParams(MATCH, MATCH));
+
         fullFlash = new View(this);
         fullFlash.setBackgroundColor(Color.WHITE);
         fullFlash.setVisibility(View.INVISIBLE);
         fullFlash.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         root.addView(fullFlash, new FrameLayout.LayoutParams(MATCH, MATCH));
         setContentView(root);
+    }
+
+    void selectDestination(int destination) {
+        if (!isDestination(destination) || destination == selectedDestination) return;
+
+        if (selectedDestination == NAV_METRONOME) {
+            stopPlayback();
+            taps.reset();
+        } else if (selectedDestination == NAV_LYRICS && lyricsScreen != null) {
+            lyricsScreen.onHidden();
+        } else if (selectedDestination == NAV_TUNER && tunerScreen != null) {
+            tunerScreen.onHidden();
+        }
+
+        View next = screenFor(destination);
+        currentScreenView.setVisibility(View.GONE);
+        if (next.getParent() == null) {
+            contentContainer.addView(next, new FrameLayout.LayoutParams(MATCH, MATCH));
+        }
+        next.setVisibility(View.VISIBLE);
+        currentScreenView = next;
+        selectedDestination = destination;
+        setBottomNavigationSelection(destination);
+        if (destination == NAV_TUNER) tunerScreen.onHostResume();
+    }
+
+    private View screenFor(int destination) {
+        if (destination == NAV_LYRICS) {
+            if (lyricsScreen == null) lyricsScreen = new LyricsScreen(this);
+            return lyricsScreen;
+        }
+        if (destination == NAV_TUNER) {
+            if (tunerScreen == null) tunerScreen = new TunerScreen(this, restoredState);
+            return tunerScreen;
+        }
+        if (destination == NAV_SETTINGS) {
+            if (settingsScreen == null) settingsScreen = new SettingsScreen(this);
+            return settingsScreen;
+        }
+        return metronomeScreen;
+    }
+
+    private static boolean isDestination(int destination) {
+        return destination == NAV_METRONOME || destination == NAV_LYRICS
+                || destination == NAV_TUNER || destination == NAV_SETTINGS;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (tunerScreen != null) tunerScreen.onRequestPermissionsResult(requestCode, grantResults);
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        state.putInt(STATE_SELECTED_DESTINATION, selectedDestination);
+        if (tunerScreen != null) tunerScreen.saveInstanceState(state);
+        super.onSaveInstanceState(state);
     }
 
     private void updateTempo() {
@@ -265,6 +343,7 @@ public final class MainActivity extends MetronomeActivity {
             audioReady = true;
             transport.setText(R.string.start);
             transport.setEnabled(true);
+            if (launchProbe != null) Log.i(TAG, "BENCH_USABLE:" + launchProbe);
         });
         click = sound.load(this, R.raw.click, 1);
         if (click == 0) showAudioLoadError("SoundPool did not queue the click sample");
@@ -377,18 +456,23 @@ public final class MainActivity extends MetronomeActivity {
     protected void onResume() {
         super.onResume();
         resumed = true;
+        if (selectedDestination == NAV_TUNER && tunerScreen != null) tunerScreen.onHostResume();
     }
 
     @Override
     protected void onPause() {
         resumed = false;
         stopPlayback();
+        if (lyricsScreen != null) lyricsScreen.onHostPause();
+        if (tunerScreen != null) tunerScreen.onHostPause();
         taps.reset();
         super.onPause();
     }
 
     @Override
     protected void onDestroy() {
+        if (lyricsScreen != null) lyricsScreen.onHostDestroy();
+        if (tunerScreen != null) tunerScreen.onHostDestroy();
         sound.release();
         sound = null;
         super.onDestroy();

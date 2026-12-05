@@ -1,7 +1,15 @@
 <resources>
-    <style name="MetronomeTheme" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:colorAccent">#FFBD9B</item>
-        <item name="android:windowBackground">#151C36</item>
+    <style name="MetronomeTheme" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/peach</item>
+        <item name="colorOnPrimary">@color/canvas</item>
+        <item name="colorSecondary">@color/peach</item>
+        <item name="colorOnSecondary">@color/canvas</item>
+        <item name="colorSurface">@color/canvas</item>
+        <item name="colorOnSurface">@color/ink</item>
+        <item name="colorSecondaryContainer">@color/pad</item>
+        <item name="colorOnSecondaryContainer">@color/ink</item>
+        <item name="android:colorAccent">@color/peach</item>
+        <item name="android:windowBackground">@color/canvas</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>

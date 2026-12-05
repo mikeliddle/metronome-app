@@ -1,0 +1,7 @@
+<resources>
+    <color name="canvas">#151C36</color>
+    <color name="pad">#252F55</color>
+    <color name="ink">#F1F0FF</color>
+    <color name="muted">#BDC7ED</color>
+    <color name="peach">#FFBD9B</color>
+</resources>
