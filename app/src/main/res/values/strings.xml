@@ -28,10 +28,7 @@
     <string name="tuner_sharp_end">Sharp</string>
     <string name="tuner_meter_accessibility">Pitch is %1$d cents from the note center</string>
     <string name="tuner_privacy">Live audio is analyzed in memory on this device. No recordings are created or saved.</string>
-    <string name="tuner_graph_description">Pitch history over five seconds. Green means within three cents; red means out of tune.</string>
-    <string name="tuner_graph_high_label">+50¢</string>
-    <string name="tuner_graph_center_label">0¢</string>
-    <string name="tuner_graph_low_label">−50¢</string>
+    <string name="tuner_graph_description">Pitch history over five seconds, with an automatically scaled note axis. Green means within three cents of the nearest note; red means out of tune.</string>
     <string name="tuner_graph_lookback_label">5 s</string>
     <string name="tuner_graph_now_label">now</string>
     <string name="tuner_graph_in_tune">In tune</string>

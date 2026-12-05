@@ -2,6 +2,7 @@ package fyi.mllab.metronome;
 
 final class PitchDetector {
     static final int WINDOW_SIZE = 8192;
+    static final int REFERENCE_MIDI = 69;
     private static final double MIN_FREQUENCY = 27.5;
     private static final double MAX_FREQUENCY = 2000;
     private static final double YIN_THRESHOLD = 0.18;
@@ -86,21 +87,28 @@ final class PitchDetector {
 
     static Note noteForFrequency(double frequency) {
         if (!Double.isFinite(frequency) || frequency <= 0) return null;
-        int midi = (int) Math.round(69 + 12 * Math.log(frequency / 440.0) / LN_2);
+        double pitch = REFERENCE_MIDI + 12 * Math.log(frequency / 440.0) / LN_2;
+        int midi = (int) Math.round(pitch);
+        double noteFrequency = 440.0 * Math.pow(2, (midi - REFERENCE_MIDI) / 12.0);
+        int cents = (int) Math.round(1200 * Math.log(frequency / noteFrequency) / LN_2);
+        return new Note(labelForMidi(midi), cents, pitch);
+    }
+
+    static String labelForMidi(int midi) {
         int noteIndex = Math.floorMod(midi, NOTE_NAMES.length);
         int octave = Math.floorDiv(midi, NOTE_NAMES.length) - 1;
-        double noteFrequency = 440.0 * Math.pow(2, (midi - 69) / 12.0);
-        int cents = (int) Math.round(1200 * Math.log(frequency / noteFrequency) / LN_2);
-        return new Note(NOTE_NAMES[noteIndex] + octave, cents);
+        return NOTE_NAMES[noteIndex] + octave;
     }
 
     static final class Note {
         final String label;
         final int cents;
+        final double pitch;
 
-        Note(String label, int cents) {
+        Note(String label, int cents, double pitch) {
             this.label = label;
             this.cents = cents;
+            this.pitch = pitch;
         }
     }
 }

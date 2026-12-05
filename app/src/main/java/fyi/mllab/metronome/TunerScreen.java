@@ -242,7 +242,7 @@ final class TunerScreen extends ToolScreen {
 
         PitchDetector.Note note = PitchDetector.noteForFrequency(smoothedFrequency);
         noteLabel.setText(note.label);
-        historyGraph.addPitch(android.os.SystemClock.uptimeMillis(), note.cents);
+        historyGraph.addPitch(android.os.SystemClock.uptimeMillis(), note);
     }
 
     private void resetPitch() {

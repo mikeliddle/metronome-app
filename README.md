@@ -8,7 +8,7 @@ A native Android metronome with an audible click, a visual beat, and tap tempo.
 - Press **Start** to play. Playback stops when the app leaves the foreground.
 - **Settings → Full-screen flash** controls the white pulse. It is on by default and requires acknowledgment before use. At faster tempos, when Android animations are disabled, or when the flash limit is reached, a small beat light replaces the white pulse. The click continues at the selected tempo.
 - **Lyrics** stores multiple lyric sheets on-device. Select, create, edit, or delete sheets; pinch the lyrics to resize the text, and use the independent speed slider to control auto-scroll.
-- **Tuner** detects chromatic pitches against a fixed A4 = 440 Hz reference, displays the note name, and plots a scrolling five-second pitch history (green within ±3 cents; red outside it). Microphone samples are analyzed live in memory on-device and are never recorded or saved; listening stops when you leave the tuner.
+- **Tuner** detects chromatic pitches against a fixed A4 = 440 Hz reference, displays the note name, and plots a scrolling five-second pitch history with a note-and-octave axis that zooms to the visible pitches (green within ±3 cents of the nearest note; red outside it). Microphone samples are analyzed live in memory on-device and are never recorded or saved; listening stops when you leave the tuner.
 
 Metronome works offline. It has no network permission or analytics and stores the tempo and flash preferences on the device.
 

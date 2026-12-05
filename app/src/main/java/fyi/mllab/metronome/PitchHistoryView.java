@@ -13,8 +13,6 @@ import java.util.List;
 
 final class PitchHistoryView extends View {
     private static final long FRAME_DELAY_MILLIS = 33;
-    private static final float MIN_CENTS = -50;
-    private static final float MAX_CENTS = 50;
 
     private final PitchHistory history = new PitchHistory();
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -27,9 +25,6 @@ final class PitchHistoryView extends View {
     private final int labelColor = MetronomeActivity.MUTED;
     private final int inTuneColor;
     private final int offTuneColor;
-    private final String highLabel;
-    private final String centerLabel;
-    private final String lowLabel;
     private final String lookbackLabel;
     private final String nowLabel;
     private final String inTuneLegend;
@@ -40,9 +35,6 @@ final class PitchHistoryView extends View {
         super(context);
         inTuneColor = context.getColor(R.color.tuner_in_tune);
         offTuneColor = context.getColor(R.color.tuner_off_tune);
-        highLabel = context.getString(R.string.tuner_graph_high_label);
-        centerLabel = context.getString(R.string.tuner_graph_center_label);
-        lowLabel = context.getString(R.string.tuner_graph_low_label);
         lookbackLabel = context.getString(R.string.tuner_graph_lookback_label);
         nowLabel = context.getString(R.string.tuner_graph_now_label);
         inTuneLegend = context.getString(R.string.tuner_graph_in_tune);
@@ -61,13 +53,13 @@ final class PitchHistoryView extends View {
         setMinimumHeight(dp(200));
     }
 
-    void addPitch(long timestamp, int cents) {
-        history.add(timestamp, cents);
+    void addPitch(long timestamp, PitchDetector.Note note) {
+        history.addPitch(timestamp, note);
         invalidate();
     }
 
     void addGap(long timestamp) {
-        history.add(timestamp, Float.NaN);
+        history.addGap(timestamp);
         invalidate();
     }
 
@@ -104,25 +96,31 @@ final class PitchHistoryView extends View {
         float bottom = getHeight() - dp(60);
         if (right <= left || bottom <= top) return;
 
-        drawScale(canvas, left, right, top, bottom);
-        drawTrace(canvas, history.snapshot(now), now, left, right, top, bottom);
+        List<PitchHistory.Sample> samples = history.snapshot(now);
+        PitchHistory.Range range = PitchHistory.Range.forSamples(samples);
+        drawScale(canvas, range, left, right, top, bottom);
+        drawTrace(canvas, samples, range, now, left, right, top, bottom);
     }
 
-    private void drawScale(Canvas canvas, float left, float right, float top, float bottom) {
-        float center = (top + bottom) / 2f;
-        float quarter = (bottom - top) / 4f;
-        for (int i = 0; i <= 4; i++) {
-            float y = top + i * quarter;
-            gridPaint.setAlpha(i == 2 ? 190 : 90);
+    private void drawScale(Canvas canvas, PitchHistory.Range range,
+            float left, float right, float top, float bottom) {
+        float minSpacing = labelPaint.descent() - labelPaint.ascent() + dp(8);
+        int step = Math.max(1, (int) Math.ceil(minSpacing * (range.high - range.low) / (bottom - top)));
+        // Anchor ticks to the same notes as the range shifts.
+        int first = range.low + Math.floorMod(-range.low, step);
+        if (first > range.high) first = (range.low + range.high) / 2;
+        for (int midi = first; midi <= range.high; midi += step) {
+            float y = yFor(midi, range, top, bottom);
+            gridPaint.setAlpha(90);
             canvas.drawLine(left, y, right, y, gridPaint);
+            String label = PitchDetector.labelForMidi(midi);
+            float baseline = y - (labelPaint.ascent() + labelPaint.descent()) / 2;
+            canvas.drawText(label, left - dp(8) - labelPaint.measureText(label), baseline, labelPaint);
         }
         gridPaint.setAlpha(70);
         canvas.drawLine(left, top, left, bottom, gridPaint);
         canvas.drawLine(right, top, right, bottom, gridPaint);
         gridPaint.setAlpha(255);
-        canvas.drawText(highLabel, 0, top + labelPaint.getTextSize(), labelPaint);
-        canvas.drawText(centerLabel, dp(10), center + labelPaint.getTextSize() / 3f, labelPaint);
-        canvas.drawText(lowLabel, 0, bottom, labelPaint);
         canvas.drawText(lookbackLabel, left, bottom + dp(22), labelPaint);
         canvas.drawText(nowLabel, right - labelPaint.measureText(nowLabel), bottom + dp(22), labelPaint);
         drawLegend(canvas);
@@ -148,26 +146,27 @@ final class PitchHistoryView extends View {
         canvas.drawText(offTuneLegend, x, baseline, labelPaint);
     }
 
-    private void drawTrace(Canvas canvas, List<PitchHistory.Sample> samples, long now,
+    private void drawTrace(Canvas canvas, List<PitchHistory.Sample> samples, PitchHistory.Range range, long now,
             float left, float right, float top, float bottom) {
         PitchHistory.Sample previous = null;
         for (PitchHistory.Sample sample : samples) {
-            if (!sample.hasPitch) {
+            if (!sample.hasPitch()) {
                 previous = null;
                 continue;
             }
+            float x = xFor(sample.timestamp, now, left, right);
+            float y = yFor(sample.pitch, range, top, bottom);
+            boolean inTune = sample.inTune && (previous == null || previous.inTune);
+            tracePaint.setColor(inTune ? inTuneColor : offTuneColor);
             if (previous != null) {
-                boolean inTune = previous.isInTune() && sample.isInTune();
-                tracePaint.setColor(inTune ? inTuneColor : offTuneColor);
+                float previousX = xFor(previous.timestamp, now, left, right);
+                float previousY = yFor(previous.pitch, range, top, bottom);
                 tracePath.reset();
-                tracePath.moveTo(xFor(previous.timestamp, now, left, right),
-                        yFor(previous.cents, top, bottom));
-                tracePath.quadTo(
-                        xFor(previous.timestamp, now, left, right),
-                        yFor(previous.cents, top, bottom),
-                        xFor(sample.timestamp, now, left, right),
-                        yFor(sample.cents, top, bottom));
+                tracePath.moveTo(previousX, previousY);
+                tracePath.quadTo(previousX, previousY, x, y);
                 canvas.drawPath(tracePath, tracePaint);
+            } else {
+                canvas.drawPoint(x, y, tracePaint);
             }
             previous = sample;
         }
@@ -179,10 +178,8 @@ final class PitchHistoryView extends View {
         return left + Math.max(0, Math.min(1, progress)) * (right - left);
     }
 
-    private float yFor(float cents, float top, float bottom) {
-        float normalized = (Math.max(MIN_CENTS, Math.min(MAX_CENTS, cents)) - MIN_CENTS)
-                / (MAX_CENTS - MIN_CENTS);
-        return bottom - normalized * (bottom - top);
+    private float yFor(double pitch, PitchHistory.Range range, float top, float bottom) {
+        return bottom - range.positionOf(pitch) * (bottom - top);
     }
 
     private int dp(int value) {

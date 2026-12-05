@@ -11,9 +11,17 @@ final class PitchHistory {
 
     private final ArrayDeque<Sample> samples = new ArrayDeque<>();
 
-    void add(long timestamp, float cents) {
-        samples.addLast(new Sample(timestamp, cents, Float.isFinite(cents)));
-        trim(timestamp);
+    void addPitch(long timestamp, PitchDetector.Note note) {
+        add(new Sample(timestamp, note.pitch, Math.abs(note.cents) <= IN_TUNE_CENTS));
+    }
+
+    void addGap(long timestamp) {
+        add(new Sample(timestamp, Double.NaN, false));
+    }
+
+    private void add(Sample sample) {
+        samples.addLast(sample);
+        trim(sample.timestamp);
         while (samples.size() > MAX_SAMPLES) samples.removeFirst();
     }
 
@@ -33,17 +41,51 @@ final class PitchHistory {
 
     static final class Sample {
         final long timestamp;
-        final float cents;
-        final boolean hasPitch;
+        final double pitch;
+        final boolean inTune;
 
-        Sample(long timestamp, float cents, boolean hasPitch) {
+        Sample(long timestamp, double pitch, boolean inTune) {
             this.timestamp = timestamp;
-            this.cents = cents;
-            this.hasPitch = hasPitch;
+            this.pitch = pitch;
+            this.inTune = inTune;
         }
 
-        boolean isInTune() {
-            return hasPitch && Math.abs(cents) <= IN_TUNE_CENTS;
+        boolean hasPitch() {
+            return Double.isFinite(pitch);
+        }
+    }
+
+    static final class Range {
+        private static final double PADDING = 0.25;
+        private static final double MIN_HALF_SPAN = 0.75;
+
+        final int low;
+        final int high;
+
+        private Range(int low, int high) {
+            this.low = low;
+            this.high = high;
+        }
+
+        static Range forSamples(List<Sample> samples) {
+            double min = Double.POSITIVE_INFINITY;
+            double max = Double.NEGATIVE_INFINITY;
+            for (Sample sample : samples) {
+                if (!sample.hasPitch()) continue;
+                min = Math.min(min, sample.pitch);
+                max = Math.max(max, sample.pitch);
+            }
+            if (min > max) min = max = PitchDetector.REFERENCE_MIDI;
+
+            double center = (min + max) / 2;
+            // Round the padded range outward to notes, not to the sample's nearest note.
+            return new Range(
+                    (int) Math.floor(Math.min(min - PADDING, center - MIN_HALF_SPAN)),
+                    (int) Math.ceil(Math.max(max + PADDING, center + MIN_HALF_SPAN)));
+        }
+
+        float positionOf(double pitch) {
+            return (float) ((pitch - low) / (high - low));
         }
     }
 }
